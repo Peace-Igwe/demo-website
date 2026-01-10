@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PostHog E-commerce Demo</title>
+    <!-- PostHog snippet -->
+    <script>
+      !(function (t, e) {
+        var o, n, p, r;
+        e.__SV ||
+          ((window.posthog = e),
+          (e._i = []),
+          (e.init = function (i, s, a) {
+            function g(t, e) {
+              var o = e.split(".");
+              2 == o.length && ((t = t[o[0]]), (e = o[1])),
+                (t[e] = function () {
+                  t.push([e].concat(Array.prototype.slice.call(arguments, 0)));
+                });
+            }
+            ((p = t.createElement("script")).type = "text/javascript"),
+              (p.async = !0),
+              (p.src = s.api_host + "/static/array.js"),
+              (r = t.getElementsByTagName("script")[0]).parentNode.insertBefore(
+                p,
+                r
+              );
+            var u = e;
+            for (
+              void 0 !== a ? (u = e[a] = []) : (a = "posthog"),
+                u.people = u.people || [],
+                u.toString = function (t) {
+                  var e = "posthog";
+                  return (
+                    "posthog" !== a && (e += "." + a), t || (e += " (stub)"), e
+                  );
+                },
+                u.people.toString = function () {
+                  return u.toString(1) + ".people (stub)";
+                },
+                o =
+                  "capture identify alias people.set people.set_once people.unset people.increment people.append people.remove people.group people.track_group people.update_group people.delete_group".split(
+                    " "
+                  ),
+                n = 0;
+              n < o.length;
+              n++
+            )
+              g(u, o[n]);
+            e._i.push([i, s, a]);
+          }),
+          (e.__SV = 1));
+      })(document, window.posthog || []);
+      posthog.init("phc_jogR1dkyAH5Cnbsf1gTWIlqWc2o3uSHexeq9h1H1XaY", {
+        api_host: "https://eu.i.posthog.com",
+        capture_pageview: true,
+        debug: true,
+      }); // Store anonymous session ID for linking later let anonymousId = localStorage.getItem("anonymous_session_id"); if (!anonymousId) { anonymousId = "anon_" + Math.floor(Math.random() * 1000000); localStorage.setItem("anonymous_session_id", anonymousId); }
+    </script>
+    <!-- EmailJS SDK for sending notification emails -->
+    <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+    <script>
+      emailjs.init("a2IKlnM9z7v5w_qwc");
+    </script>
+    <style>
+      body {
+        font-family: system-ui, Arial;
+        padding: 24px;
+        max-width: 900px;
+        margin: auto;
+        background: #f9f9f9;
+      }
+      h1 {
+        color: #333;
+      }
+      .card {
+        border: 1px solid #ddd;
+        border-radius: 12px;
+        padding: 16px;
+        margin-top: 16px;
+        background: white;
+      }
+      .product {
+        border: 1px solid #eee;
+        border-radius: 8px;
+        padding: 12px;
+        margin-bottom: 12px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .product-info {
+        flex: 1;
+      }
+      .product-name {
+        font-weight: bold;
+        font-size: 16px;
+      }
+      .product-price {
+        color: #555;
+        font-size: 14px;
+        margin-top: 4px;
+      }
+      .product-actions button {
+        padding: 8px 12px;
+        margin-left: 8px;
+        cursor: pointer;
+        border: none;
+        border-radius: 6px;
+        font-size: 14px;
+      }
+      .btn-cart {
+        background: #4caf50;
+        color: white;
+      }
+      .btn-buy {
+        background: #2196f3;
+        color: white;
+      }
+      button:hover {
+        opacity: 0.85;
+      }
+      input {
+        padding: 10px;
+        width: 100%;
+        max-width: 300px;
+        margin-bottom: 8px;
+        border: 1px solid #ccc;
+        border-radius: 6px;
+      }
+      .btn-signup {
+        padding: 10px 16px;
+        background: #ff9800;
+        color: white;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      .muted {
+        color: #666;
+        font-size: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>PostHog E-commerce Demo</h1>
+    <p class="muted">
+      Track product views, add-to-cart, purchases, and user signups in PostHog.
+    </p>
+    <!-- PRODUCTS SECTION -->
+    <div class="card">
+      <h3>Shop Our Products</h3>
+      <div id="products"></div>
+    </div>
+    <!-- USER SIGNUP SECTION -->
+    <div class="card">
+      <h3>Sign Up</h3>
+      <input id="signup-name" type="text" placeholder="Your name" />
+      <input id="signup-email" type="email" placeholder="Your email" />
+      <button class="btn-signup" id="btn-signup">Sign Up</button>
+    </div>
+    <script>
+      // Product catalog const products = [ { id: "prod_001", name: "Liore Leggings", price: 85, currency: "EUR" }, { id: "prod_002", name: "Comfort Joggers", price: 65, currency: "EUR" }, { id: "prod_003", name: "Sport Tank Top", price: 35, currency: "EUR" }, { id: "prod_004", name: "Premium Hoodie", price: 95, currency: "EUR" }, { id: "prod_005", name: "Running Shorts", price: 45, currency: "EUR" }, ]; // Render products const productsContainer = document.getElementById("products"); products.forEach((product) => { const productDiv = document.createElement("div"); productDiv.className = "product"; productDiv.innerHTML = `<div class="product-info"> <div class="product-name">${product.name}</div> <div class="product-price">${product.price} ${product.currency}</div> </div> <div class="product-actions"> <button class="btn-cart" data-product='${JSON.stringify(product)}'>Add to Cart</button> <button class="btn-buy" data-product='${JSON.stringify(product)}'>Buy Now</button> </div>`; productsContainer.appendChild(productDiv); }); // ADD TO CART tracking document.querySelectorAll(".btn-cart").forEach((btn) => { btn.addEventListener("click", (e) => { const product = JSON.parse(e.target.getAttribute("data-product")); posthog.capture("add_to_cart", { product_id: product.id, product_name: product.name, price: product.price, currency: product.currency, }); alert(`Added ${product.name} to cart!`); }); }); // BUY NOW tracking document.querySelectorAll(".btn-buy").forEach((btn) => { btn.addEventListener("click", (e) => { const product = JSON.parse(e.target.getAttribute("data-product")); posthog.capture("purchase_clicked", { product_id: product.id, product_name: product.name, price: product.price, currency: product.currency, }); alert(`Purchased ${product.name}!`); }); }); // USER SIGNUP with email notification document.getElementById("btn-signup").addEventListener("click", () => { const userName = document.getElementById("signup-name").value.trim(); const userEmail = document.getElementById("signup-email").value.trim(); if (!userName || !userEmail) { alert("Please enter both name and email."); return; } // IDENTIFY user in PostHog with email as distinct ID // This links all their previous anonymous events to this identified user posthog.identify( userEmail, // Use email as the distinct ID { email: userEmail, name: userName, plan: "free", signup_source: "demo_site", } ); // Track signup event AFTER identifying posthog.capture("user_signed_up", { user_name: userName, user_email: userEmail, button_location: "signup_form", }); // Send email notification via EmailJS emailjs .send("service_jai4u5v", "template_80hiv1l", { to_email: "igweopeace@gmail.com", user_name: userName, user_email: userEmail, }) .then( () => { alert(`Signup successful! Welcome, ${userName}. Notification sent.`); document.getElementById("signup-name").value = ""; document.getElementById("signup-email").value = ""; }, (error) => { alert(`Signup tracked, but email failed: ${error.text}`); document.getElementById("signup-name").value = ""; document.getElementById("signup-email").value = ""; } ); });
+    </script>
+  </body>
+</html>
