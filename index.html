@@ -1,9 +1,23 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>PostHog E-commerce Demo</title>
+
+    <!-- CSP (meta-based; some directives require server headers) -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="
+        default-src 'self';
+        script-src 'self' 'unsafe-inline' https://us.i.posthog.com https://us-assets.i.posthog.com;
+        connect-src 'self' https://us.i.posthog.com https://us-assets.i.posthog.com;
+        img-src 'self' data: https://us.i.posthog.com https://us-assets.i.posthog.com;
+        style-src 'self' 'unsafe-inline';
+        base-uri 'self';
+      "
+    />
+
     <!-- PostHog snippet -->
     <script>
       !(function (t, e) {
@@ -14,27 +28,22 @@
           (e.init = function (i, s, a) {
             function g(t, e) {
               var o = e.split(".");
-              2 == o.length && ((t = t[o[0]]), (e = o[1])),
-                (t[e] = function () {
-                  t.push([e].concat(Array.prototype.slice.call(arguments, 0)));
-                });
+              2 == o.length && ((t = t[o[0]]), (e = o[1]));
+              t[e] = function () {
+                t.push([e].concat(Array.prototype.slice.call(arguments, 0)));
+              };
             }
-            ((p = t.createElement("script")).type = "text/javascript"),
-              (p.async = !0),
-              (p.src = s.api_host + "/static/array.js"),
-              (r = t.getElementsByTagName("script")[0]).parentNode.insertBefore(
-                p,
-                r
-              );
+            (p = t.createElement("script")).type = "text/javascript";
+            p.async = !0;
+            p.src = s.api_host + "/static/array.js";
+            (r = t.getElementsByTagName("script")[0]).parentNode.insertBefore(p, r);
             var u = e;
             for (
               void 0 !== a ? (u = e[a] = []) : (a = "posthog"),
                 u.people = u.people || [],
                 u.toString = function (t) {
                   var e = "posthog";
-                  return (
-                    "posthog" !== a && (e += "." + a), t || (e += " (stub)"), e
-                  );
+                  return "posthog" !== a && (e += "." + a), t || (e += " (stub)"), e;
                 },
                 u.people.toString = function () {
                   return u.toString(1) + ".people (stub)";
@@ -52,116 +61,762 @@
           }),
           (e.__SV = 1));
       })(document, window.posthog || []);
-      posthog.init("phc_jogR1dkyAH5Cnbsf1gTWIlqWc2o3uSHexeq9h1H1XaY", {
-        api_host: "https://eu.i.posthog.com",
+      // phc_VEqIA9kVGaMmpQqdBdqcKDec80X1I2mZWKeGSYWgH7t   for us version
+      // phc_jogR1dkyAH5Cnbsf1gTWIlqWc2o3uSHexeq9h1H1XaY   for eu version
+      posthog.init("phc_VEqIA9kVGaMmpQqdBdqcKDec80X1I2mZWKeGSYWgH7t", {
+        api_host: "https://us.i.posthog.com",
         capture_pageview: true,
-        debug: true,
-      }); // Store anonymous session ID for linking later let anonymousId = localStorage.getItem("anonymous_session_id"); if (!anonymousId) { anonymousId = "anon_" + Math.floor(Math.random() * 1000000); localStorage.setItem("anonymous_session_id", anonymousId); }
+        debug: false,
+      });
+
+      // Stable anonymous id
+      const ANON_KEY = "anon_distinct_id_v1";
+      let anonDistinctId = localStorage.getItem(ANON_KEY);
+      if (!anonDistinctId) {
+        anonDistinctId =
+          "anon_" + (crypto?.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2));
+        localStorage.setItem(ANON_KEY, anonDistinctId);
+      }
     </script>
-    <!-- EmailJS SDK for sending notification emails -->
-    <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
-    <script>
-      emailjs.init("a2IKlnM9z7v5w_qwc");
-    </script>
+
     <style>
+      :root {
+        --bg: #0b0f19;
+        --muted: #9ca3af;
+        --text: #e5e7eb;
+        --border: rgba(255, 255, 255, 0.08);
+        --primary: #7c3aed;
+        --primary2: #22c55e;
+      }
+
       body {
-        font-family: system-ui, Arial;
-        padding: 24px;
-        max-width: 900px;
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial;
+        padding: 28px;
+        max-width: 980px;
         margin: auto;
-        background: #f9f9f9;
+        background: radial-gradient(1200px 600px at 10% 10%, rgba(124, 58, 237, 0.25), transparent),
+          radial-gradient(1000px 500px at 90% 10%, rgba(34, 197, 94, 0.15), transparent),
+          var(--bg);
+        color: var(--text);
       }
+
+      .topbar {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 16px;
+      }
+
       h1 {
-        color: #333;
+        margin: 0;
+        font-size: 32px;
+        letter-spacing: -0.5px;
       }
+
+      .muted {
+        color: var(--muted);
+        font-size: 14px;
+        margin-top: 8px;
+        line-height: 1.4;
+      }
+
       .card {
-        border: 1px solid #ddd;
-        border-radius: 12px;
-        padding: 16px;
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 18px;
         margin-top: 16px;
-        background: white;
+        background: rgba(17, 24, 39, 0.8);
+        backdrop-filter: blur(10px);
       }
+
       .product {
-        border: 1px solid #eee;
-        border-radius: 8px;
-        padding: 12px;
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 14px;
         margin-bottom: 12px;
         display: flex;
         justify-content: space-between;
         align-items: center;
+        background: rgba(0, 0, 0, 0.12);
       }
-      .product-info {
-        flex: 1;
-      }
+
       .product-name {
-        font-weight: bold;
-        font-size: 16px;
+        font-weight: 700;
+        font-size: 15px;
       }
+
       .product-price {
-        color: #555;
-        font-size: 14px;
+        color: var(--muted);
+        font-size: 13px;
         margin-top: 4px;
       }
+
       .product-actions button {
-        padding: 8px 12px;
+        padding: 10px 12px;
         margin-left: 8px;
         cursor: pointer;
-        border: none;
-        border-radius: 6px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
         font-size: 14px;
+        background: rgba(255, 255, 255, 0.03);
+        color: var(--text);
       }
-      .btn-cart {
-        background: #4caf50;
-        color: white;
-      }
-      .btn-buy {
-        background: #2196f3;
-        color: white;
-      }
-      button:hover {
-        opacity: 0.85;
-      }
+
       input {
-        padding: 10px;
+        padding: 12px;
         width: 100%;
-        max-width: 300px;
-        margin-bottom: 8px;
-        border: 1px solid #ccc;
-        border-radius: 6px;
+        max-width: 360px;
+        margin-bottom: 10px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.02);
+        color: var(--text);
       }
+
       .btn-signup {
-        padding: 10px 16px;
-        background: #ff9800;
+        padding: 12px 16px;
+        background: var(--primary);
         color: white;
         border: none;
-        border-radius: 6px;
+        border-radius: 12px;
         cursor: pointer;
+        font-weight: 700;
       }
-      .muted {
-        color: #666;
+
+      .top-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .basket-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 14px;
+        border: 1px solid var(--border);
+        background: rgba(255, 255, 255, 0.03);
+        border-radius: 12px;
+        cursor: pointer;
         font-size: 14px;
+        color: var(--text);
+        white-space: nowrap;
+      }
+
+      .basket-count {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 26px;
+        height: 26px;
+        padding: 0 8px;
+        border-radius: 999px;
+        background: #0a0f1a;
+        border: 1px solid var(--border);
+        font-weight: 700;
+        font-size: 13px;
+      }
+
+      .basket-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.5);
+        z-index: 50;
+      }
+
+      .basket-drawer {
+        position: fixed;
+        top: 0;
+        right: 0;
+        height: 100vh;
+        width: min(420px, 92vw);
+        background: rgba(17, 24, 39, 0.95);
+        border-left: 1px solid var(--border);
+        z-index: 60;
+        transform: translateX(100%);
+        transition: transform 180ms ease;
+        display: flex;
+        flex-direction: column;
+        backdrop-filter: blur(12px);
+      }
+
+      .basket-drawer.open {
+        transform: translateX(0);
+      }
+
+      .basket-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 16px;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .basket-close {
+        border: 1px solid var(--border);
+        background: rgba(255, 255, 255, 0.03);
+        border-radius: 12px;
+        padding: 8px 10px;
+        cursor: pointer;
+        color: var(--text);
+      }
+
+      .basket-items {
+        padding: 12px 16px;
+        overflow: auto;
+        flex: 1;
+      }
+
+      .basket-item {
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 12px;
+        margin-bottom: 12px;
+        background: rgba(0, 0, 0, 0.14);
+      }
+
+      .basket-item-top {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .basket-item-name {
+        font-weight: 800;
+      }
+
+      .basket-item-price {
+        color: var(--muted);
+        font-size: 14px;
+        white-space: nowrap;
+      }
+
+      .basket-item-controls {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 10px;
+      }
+
+      .qty-btn,
+      .remove-btn {
+        border: 1px solid var(--border);
+        background: rgba(255, 255, 255, 0.03);
+        border-radius: 12px;
+        padding: 8px 10px;
+        cursor: pointer;
+        font-size: 14px;
+        color: var(--text);
+      }
+
+      .qty-value {
+        min-width: 26px;
+        text-align: center;
+        font-weight: 800;
+      }
+
+      .remove-btn {
+        margin-left: auto;
+        border-color: rgba(239, 68, 68, 0.35);
+      }
+
+      .basket-footer {
+        border-top: 1px solid var(--border);
+        padding: 16px;
+      }
+
+      .basket-total-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 12px;
+        font-size: 16px;
+      }
+
+      .basket-checkout {
+        width: 100%;
+        padding: 12px 14px;
+        border: none;
+        border-radius: 14px;
+        cursor: pointer;
+        font-weight: 800;
+        background: var(--primary2);
+        color: #04110a;
+      }
+
+      .toast {
+        position: fixed;
+        bottom: 18px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: rgba(0, 0, 0, 0.7);
+        border: 1px solid var(--border);
+        padding: 10px 12px;
+        border-radius: 12px;
+        color: var(--text);
+        font-size: 14px;
+        z-index: 80;
+        display: none;
       }
     </style>
   </head>
+
   <body>
-    <h1>PostHog E-commerce Demo</h1>
-    <p class="muted">
-      Track product views, add-to-cart, purchases, and user signups in PostHog.
-    </p>
-    <!-- PRODUCTS SECTION -->
+    <div class="topbar">
+      <div>
+        <h1>PostHog E-commerce Demo</h1>
+        <p class="muted">
+          Track product views, add-to-cart, purchases, and user signups in PostHog.
+        </p>
+      </div>
+
+      <div class="top-actions">
+        <button id="basket-btn" class="basket-btn" type="button" aria-label="Basket">
+          🧺 Basket <span id="basket-count" class="basket-count">0</span>
+        </button>
+      </div>
+    </div>
+
     <div class="card">
       <h3>Shop Our Products</h3>
       <div id="products"></div>
     </div>
-    <!-- USER SIGNUP SECTION -->
+
     <div class="card">
       <h3>Sign Up</h3>
-      <input id="signup-name" type="text" placeholder="Your name" />
-      <input id="signup-email" type="email" placeholder="Your email" />
-      <button class="btn-signup" id="btn-signup">Sign Up</button>
+      <input id="signup-name" type="text" placeholder="Your name" autocomplete="name" />
+      <input id="signup-email" type="email" placeholder="Your email" autocomplete="email" />
+      <button class="btn-signup" id="btn-signup" type="button">Sign Up</button>
+
+      <input
+        id="signup-company"
+        type="text"
+        name="company"
+        autocomplete="off"
+        tabindex="-1"
+        style="position:absolute; left:-10000px; top:auto; width:1px; height:1px; overflow:hidden;"
+      />
+
+      <p class="muted" id="signup-status"></p>
     </div>
+
+    <div id="basket-overlay" class="basket-overlay" hidden></div>
+
+    <aside
+      id="basket-drawer"
+      class="basket-drawer"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="basket-title"
+      aria-hidden="true"
+    >
+      <div class="basket-header">
+        <h3 id="basket-title">Your Basket</h3>
+        <button id="basket-close" class="basket-close" type="button" aria-label="Close basket">
+          ✕
+        </button>
+      </div>
+
+      <div id="basket-items" class="basket-items"></div>
+
+      <div class="basket-footer">
+        <div class="basket-total-row">
+          <span>Total</span>
+          <strong id="basket-total">0 EUR</strong>
+        </div>
+
+        <button id="basket-checkout" class="basket-checkout" type="button">
+          Checkout (Demo)
+        </button>
+
+        <p class="muted" style="margin: 10px 0 0">
+          Demo: signup tracks in PostHog. Email is hashed (no raw email in analytics).
+        </p>
+      </div>
+    </aside>
+
+    <div id="toast" class="toast"></div>
+
     <script>
-      // Product catalog const products = [ { id: "prod_001", name: "Liore Leggings", price: 85, currency: "EUR" }, { id: "prod_002", name: "Comfort Joggers", price: 65, currency: "EUR" }, { id: "prod_003", name: "Sport Tank Top", price: 35, currency: "EUR" }, { id: "prod_004", name: "Premium Hoodie", price: 95, currency: "EUR" }, { id: "prod_005", name: "Running Shorts", price: 45, currency: "EUR" }, ]; // Render products const productsContainer = document.getElementById("products"); products.forEach((product) => { const productDiv = document.createElement("div"); productDiv.className = "product"; productDiv.innerHTML = `<div class="product-info"> <div class="product-name">${product.name}</div> <div class="product-price">${product.price} ${product.currency}</div> </div> <div class="product-actions"> <button class="btn-cart" data-product='${JSON.stringify(product)}'>Add to Cart</button> <button class="btn-buy" data-product='${JSON.stringify(product)}'>Buy Now</button> </div>`; productsContainer.appendChild(productDiv); }); // ADD TO CART tracking document.querySelectorAll(".btn-cart").forEach((btn) => { btn.addEventListener("click", (e) => { const product = JSON.parse(e.target.getAttribute("data-product")); posthog.capture("add_to_cart", { product_id: product.id, product_name: product.name, price: product.price, currency: product.currency, }); alert(`Added ${product.name} to cart!`); }); }); // BUY NOW tracking document.querySelectorAll(".btn-buy").forEach((btn) => { btn.addEventListener("click", (e) => { const product = JSON.parse(e.target.getAttribute("data-product")); posthog.capture("purchase_clicked", { product_id: product.id, product_name: product.name, price: product.price, currency: product.currency, }); alert(`Purchased ${product.name}!`); }); }); // USER SIGNUP with email notification document.getElementById("btn-signup").addEventListener("click", () => { const userName = document.getElementById("signup-name").value.trim(); const userEmail = document.getElementById("signup-email").value.trim(); if (!userName || !userEmail) { alert("Please enter both name and email."); return; } // IDENTIFY user in PostHog with email as distinct ID // This links all their previous anonymous events to this identified user posthog.identify( userEmail, // Use email as the distinct ID { email: userEmail, name: userName, plan: "free", signup_source: "demo_site", } ); // Track signup event AFTER identifying posthog.capture("user_signed_up", { user_name: userName, user_email: userEmail, button_location: "signup_form", }); // Send email notification via EmailJS emailjs .send("service_jai4u5v", "template_80hiv1l", { to_email: "igweopeace@gmail.com", user_name: userName, user_email: userEmail, }) .then( () => { alert(`Signup successful! Welcome, ${userName}. Notification sent.`); document.getElementById("signup-name").value = ""; document.getElementById("signup-email").value = ""; }, (error) => { alert(`Signup tracked, but email failed: ${error.text}`); document.getElementById("signup-name").value = ""; document.getElementById("signup-email").value = ""; } ); });
+      // ---------------- Helpers ----------------
+      function toast(msg) {
+        const el = document.getElementById("toast");
+        if (!el) return;
+        el.textContent = msg;
+        el.style.display = "block";
+        clearTimeout(toast._t);
+        toast._t = setTimeout(() => (el.style.display = "none"), 1400);
+      }
+
+      function isValidEmail(email) {
+        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+      }
+
+      async function sha256Hex(input) {
+        const data = new TextEncoder().encode(input.trim().toLowerCase());
+        const hashBuf = await crypto.subtle.digest("SHA-256", data);
+        const hashArr = Array.from(new Uint8Array(hashBuf));
+        return hashArr.map((b) => b.toString(16).padStart(2, "0")).join("");
+      }
+
+      function getEmailDomain(email) {
+        const at = email.indexOf("@");
+        if (at === -1) return "";
+        return email.slice(at + 1).toLowerCase();
+      }
+
+      // ---------------- Product catalog ----------------
+      const products = [
+        { id: "prod_001", name: "Liore Leggings", price: 85, currency: "EUR" },
+        { id: "prod_002", name: "Comfort Joggers", price: 65, currency: "EUR" },
+        { id: "prod_003", name: "Sport Tank Top", price: 35, currency: "EUR" },
+        { id: "prod_004", name: "Premium Hoodie", price: 95, currency: "EUR" },
+        { id: "prod_005", name: "Running Shorts", price: 45, currency: "EUR" },
+      ];
+
+      // ---------------- Basket ----------------
+      const BASKET_STORAGE_KEY = "basket_items_v1";
+
+      function loadBasket() {
+        try {
+          const raw = localStorage.getItem(BASKET_STORAGE_KEY);
+          const parsed = raw ? JSON.parse(raw) : [];
+          return Array.isArray(parsed) ? parsed : [];
+        } catch {
+          return [];
+        }
+      }
+
+      function saveBasket(items) {
+        localStorage.setItem(BASKET_STORAGE_KEY, JSON.stringify(items));
+      }
+
+      function basketCount(items) {
+        return items.reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
+      }
+
+      function basketTotal(items) {
+        return items.reduce(
+          (sum, item) => sum + (Number(item.price) || 0) * (Number(item.qty) || 0),
+          0
+        );
+      }
+
+      function updateBasketBadge(items) {
+        const el = document.getElementById("basket-count");
+        if (!el) return;
+        el.textContent = String(basketCount(items));
+      }
+
+      function renderBasket(items) {
+        const itemsEl = document.getElementById("basket-items");
+        const totalEl = document.getElementById("basket-total");
+        if (!itemsEl || !totalEl) return;
+
+        if (items.length === 0) {
+          itemsEl.innerHTML = `<p class="muted">Your basket is empty.</p>`;
+          totalEl.textContent = `0 EUR`;
+          return;
+        }
+
+        itemsEl.innerHTML = items
+          .map((item) => {
+            const lineTotal = (Number(item.price) || 0) * (Number(item.qty) || 0);
+            return `
+              <div class="basket-item" data-product-id="${item.product_id}">
+                <div class="basket-item-top">
+                  <div>
+                    <div class="basket-item-name">${item.product_name}</div>
+                    <div class="muted" style="margin-top:4px;">
+                      ${item.price} ${item.currency} each
+                    </div>
+                  </div>
+                  <div class="basket-item-price">
+                    ${lineTotal} ${item.currency}
+                  </div>
+                </div>
+
+                <div class="basket-item-controls">
+                  <button class="qty-btn" data-action="dec" type="button">−</button>
+                  <div class="qty-value">${item.qty}</div>
+                  <button class="qty-btn" data-action="inc" type="button">+</button>
+
+                  <button class="remove-btn" data-action="remove" type="button">
+                    Remove
+                  </button>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+
+        totalEl.textContent = `${basketTotal(items)} EUR`;
+
+        itemsEl.querySelectorAll(".basket-item").forEach((row) => {
+          row.addEventListener("click", (e) => {
+            const btn = e.target.closest("button");
+            if (!btn) return;
+
+            const action = btn.getAttribute("data-action");
+            const productId = row.getAttribute("data-product-id");
+            if (!action || !productId) return;
+
+            const updated = updateBasketItem(productId, action);
+            updateBasketBadge(updated);
+            renderBasket(updated);
+          });
+        });
+      }
+
+      function updateBasketItem(productId, action) {
+        const items = loadBasket();
+        const idx = items.findIndex((x) => x.product_id === productId);
+        if (idx === -1) return items;
+
+        if (action === "inc") items[idx].qty = (Number(items[idx].qty) || 0) + 1;
+        else if (action === "dec") {
+          items[idx].qty = (Number(items[idx].qty) || 0) - 1;
+          if (items[idx].qty <= 0) items.splice(idx, 1);
+        } else if (action === "remove") items.splice(idx, 1);
+
+        saveBasket(items);
+
+        try {
+          posthog.capture("basket_updated", {
+            action,
+            product_id: productId,
+            basket_count: basketCount(items),
+            basket_total: basketTotal(items),
+          });
+        } catch {}
+
+        return items;
+      }
+
+      function addToBasket(product) {
+        const items = loadBasket();
+        const existing = items.find((x) => x.product_id === product.id);
+
+        if (existing) existing.qty = (Number(existing.qty) || 0) + 1;
+        else {
+          items.push({
+            product_id: product.id,
+            product_name: product.name,
+            price: product.price,
+            currency: product.currency,
+            qty: 1,
+          });
+        }
+
+        saveBasket(items);
+        return items;
+      }
+
+      function clearBasket() {
+        localStorage.removeItem(BASKET_STORAGE_KEY);
+        const empty = [];
+        updateBasketBadge(empty);
+        renderBasket(empty);
+      }
+
+      function openBasket() {
+        const overlay = document.getElementById("basket-overlay");
+        const drawer = document.getElementById("basket-drawer");
+        if (!overlay || !drawer) return;
+
+        overlay.hidden = false;
+        drawer.classList.add("open");
+        drawer.setAttribute("aria-hidden", "false");
+
+        const items = loadBasket();
+        updateBasketBadge(items);
+        renderBasket(items);
+      }
+
+      function closeBasket() {
+        const overlay = document.getElementById("basket-overlay");
+        const drawer = document.getElementById("basket-drawer");
+        if (!overlay || !drawer) return;
+
+        overlay.hidden = true;
+        drawer.classList.remove("open");
+        drawer.setAttribute("aria-hidden", "true");
+      }
+
+      document.getElementById("basket-btn")?.addEventListener("click", openBasket);
+      document.getElementById("basket-close")?.addEventListener("click", closeBasket);
+      document.getElementById("basket-overlay")?.addEventListener("click", closeBasket);
+      document.addEventListener("keydown", (e) => e.key === "Escape" && closeBasket());
+
+      updateBasketBadge(loadBasket());
+
+      // ---------------- Render products ----------------
+      const productsContainer = document.getElementById("products");
+      products.forEach((product) => {
+        const productDiv = document.createElement("div");
+        productDiv.className = "product";
+        productDiv.innerHTML = `
+          <div class="product-info">
+            <div class="product-name">${product.name}</div>
+            <div class="product-price">${product.price} ${product.currency}</div>
+          </div>
+          <div class="product-actions">
+            <button class="btn-cart" data-product='${JSON.stringify(product)}'>Add to Basket</button>
+            <button class="btn-buy" data-product='${JSON.stringify(product)}'>Buy Now</button>
+          </div>
+        `;
+        productsContainer.appendChild(productDiv);
+      });
+
+      document.querySelectorAll(".btn-cart").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          const product = JSON.parse(e.target.getAttribute("data-product"));
+          const updatedItems = addToBasket(product);
+          updateBasketBadge(updatedItems);
+
+          try {
+            posthog.capture("add_to_cart", {
+              product_id: product.id,
+              product_name: product.name,
+              price: product.price,
+              currency: product.currency,
+              basket_count: basketCount(updatedItems),
+              basket_total: basketTotal(updatedItems),
+            });
+          } catch {}
+
+          toast(`Added ${product.name}`);
+        });
+      });
+
+      document.querySelectorAll(".btn-buy").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          const product = JSON.parse(e.target.getAttribute("data-product"));
+          try {
+            posthog.capture("purchase_clicked", {
+              product_id: product.id,
+              product_name: product.name,
+              price: product.price,
+              currency: product.currency,
+            });
+          } catch {}
+          toast(`Purchase started: ${product.name}`);
+        });
+      });
+
+      document.getElementById("basket-checkout")?.addEventListener("click", () => {
+        const items = loadBasket();
+        if (items.length === 0) return toast("Basket is empty");
+
+        const total = basketTotal(items);
+        const count = basketCount(items);
+
+        try {
+          posthog.capture("checkout_clicked", { basket_count: count, basket_total: total, items });
+        } catch {}
+
+        clearBasket();
+
+        try {
+          posthog.capture("checkout_completed", { basket_count: count, basket_total: total });
+        } catch {}
+
+        toast("Checkout complete (basket cleared)");
+      });
+
+      // ---------------- Signup (Demo-safe: full name + hashed email ONLY) ----------------
+      const SIGNUP_COOLDOWN_MS = 30_000;
+      const SIGNUP_STORAGE_KEY = "signup_last_submit_ms_v1";
+
+      function getRemainingCooldownMs() {
+        const last = Number(localStorage.getItem(SIGNUP_STORAGE_KEY) || 0);
+        if (!Number.isFinite(last) || last <= 0) return 0;
+
+        const elapsed = Date.now() - last;
+        if (elapsed < 0) {
+          localStorage.removeItem(SIGNUP_STORAGE_KEY);
+          return 0;
+        }
+        return Math.max(0, SIGNUP_COOLDOWN_MS - elapsed);
+      }
+
+      function markSubmitted() {
+        localStorage.setItem(SIGNUP_STORAGE_KEY, String(Date.now()));
+      }
+
+      document.getElementById("btn-signup").addEventListener("click", async () => {
+        const statusEl = document.getElementById("signup-status");
+
+        const fullName = document.getElementById("signup-name").value.trim();
+        const email = document.getElementById("signup-email").value.trim();
+        const honeypot = document.getElementById("signup-company").value.trim();
+
+        if (statusEl) statusEl.textContent = "";
+
+        // Bot trap
+        if (honeypot) {
+          if (statusEl) statusEl.textContent = "Signup blocked.";
+          return;
+        }
+
+        // Cooldown
+        const remaining = getRemainingCooldownMs();
+        if (remaining > 0) {
+          const secs = Math.ceil(remaining / 1000);
+          if (statusEl) statusEl.textContent = `Please wait ${secs}s before trying again.`;
+          return;
+        }
+
+        // Validation
+        if (!fullName || fullName.length < 2 || fullName.length > 80) {
+          if (statusEl) statusEl.textContent = "Please enter a valid full name.";
+          return;
+        }
+        if (!email || email.length > 160 || !isValidEmail(email)) {
+          if (statusEl) statusEl.textContent = "Please enter a valid email.";
+          return;
+        }
+
+        markSubmitted();
+
+        // Hash email (SHA-256). NEVER send raw email to PostHog.
+        let emailHash = "";
+        try {
+          emailHash = await sha256Hex(email);
+        } catch {
+          // Fallback: still avoid raw email
+          let h = 0;
+          const e = email.trim().toLowerCase();
+          for (let i = 0; i < e.length; i++) h = (h * 31 + e.charCodeAt(i)) | 0;
+          emailHash = "fallback_" + Math.abs(h);
+        }
+
+        const emailDomain = getEmailDomain(email);
+
+        // Identify person with your stable anonDistinctId
+        try {
+          posthog.identify(anonDistinctId, {
+            full_name: fullName,
+            email_hash: emailHash,
+            email_domain: emailDomain,
+            signup_source: "class_demo",
+          });
+
+          posthog.capture("user_signed_up", {
+            full_name: fullName,
+            email_hash: emailHash,
+            email_domain: emailDomain,
+            button_location: "signup_form",
+          });
+        } catch {}
+
+        toast("Signup complete");
+        if (statusEl) statusEl.textContent = `Signup successful! Welcome, ${fullName}.`;
+
+        document.getElementById("signup-name").value = "";
+        document.getElementById("signup-email").value = "";
+        document.getElementById("signup-company").value = "";
+      });
     </script>
   </body>
 </html>
