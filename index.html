@@ -430,7 +430,7 @@
         </button>
 
         <p class="muted" style="margin: 10px 0 0">
-          Demo: signup tracks in PostHog. Email is hashed (no raw email in analytics).
+          Demo: signup tracks in PostHog. Email (and its hash) are sent to analytics.
         </p>
       </div>
     </aside>
@@ -724,7 +724,7 @@
         toast("Checkout complete (basket cleared)");
       });
 
-      // ---------------- Signup (Demo-safe: full name + hashed email ONLY) ----------------
+      // ---------------- Signup (full name + email + hashed email) ----------------
       const SIGNUP_COOLDOWN_MS = 30_000;
       const SIGNUP_STORAGE_KEY = "signup_last_submit_ms_v1";
 
@@ -779,12 +779,12 @@
 
         markSubmitted();
 
-        // Hash email (SHA-256). NEVER send raw email to PostHog.
+        // Hash email (SHA-256).
         let emailHash = "";
         try {
           emailHash = await sha256Hex(email);
         } catch {
-          // Fallback: still avoid raw email
+          // Fallback: still avoid deterministic raw email usage
           let h = 0;
           const e = email.trim().toLowerCase();
           for (let i = 0; i < e.length; i++) h = (h * 31 + e.charCodeAt(i)) | 0;
@@ -797,6 +797,7 @@
         try {
           posthog.identify(anonDistinctId, {
             full_name: fullName,
+            email,               // 👈 raw email (PII)
             email_hash: emailHash,
             email_domain: emailDomain,
             signup_source: "class_demo",
@@ -804,6 +805,7 @@
 
           posthog.capture("user_signed_up", {
             full_name: fullName,
+            email,               // 👈 raw email on the event too
             email_hash: emailHash,
             email_domain: emailDomain,
             button_location: "signup_form",
